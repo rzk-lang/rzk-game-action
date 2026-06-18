@@ -1,0 +1,77 @@
+# A GitHub Action that builds a playable Rzk-game site from a game repo's data,
+# with no Haskell toolchain in the consumer repo. A downstream game repo (e.g.
+# rzk-lang/yoneda-game) uses it as:
+#
+#   - uses: rzk-lang/rzk-game-action@v1
+#     with:
+#       game: game/game.yaml
+#       engine-version: v0.1.0
+#   - uses: peaceiris/actions-gh-pages@v4
+#     with: { publish_dir: ./public }
+#
+# It fetches the pinned rzk-game release (engine tarball + native bundler), runs
+# the bundler over the repo's game/, and assembles ./public. The engine is
+# fetched at runtime — a game repo pins it via `engine-version` — so a game's
+# engine version is decoupled from the action's own version.
+name: "Rzk Game"
+description: "Bundle a Rzk game's data and assemble the playable static site (engine + game.json)."
+author: "rzk-lang"
+branding:
+  icon: "play"
+  color: "purple"
+
+inputs:
+  game:
+    description: "Path to the game.yaml table of contents."
+    required: false
+    default: "game/game.yaml"
+  output-dir:
+    description: "Directory to assemble the static site into."
+    required: false
+    default: "public"
+  engine-version:
+    description: "Which rzk-game release to fetch the engine and bundler from (a tag, e.g. v0.1.0, or 'latest')."
+    required: false
+    default: "latest"
+  engine-repo:
+    description: "The repository publishing the rzk-game release artifacts."
+    required: false
+    default: "rzk-lang/rzk-game"
+
+outputs:
+  site:
+    description: "The assembled static site directory."
+    value: ${{ inputs.output-dir }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Fetch the rzk-game release (engine + bundler)
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        tag='${{ inputs.engine-version }}'
+        args=(); [ "$tag" = latest ] || args=("$tag")
+        gh release download "${args[@]}" --repo '${{ inputs.engine-repo }}' \
+          --pattern 'rzk-game-engine.tar.gz' \
+          --pattern 'rzk-game-bundle-linux-x64' \
+          --dir "$RUNNER_TEMP/rzk-game"
+        chmod +x "$RUNNER_TEMP/rzk-game/rzk-game-bundle-linux-x64"
+
+    - name: Assemble the static site
+      shell: bash
+      run: |
+        set -euo pipefail
+        out='${{ inputs.output-dir }}'
+        mkdir -p "$out"
+        # The engine tarball ships app.wasm + JS glue + static assets, without
+        # game.json (it is per-game and produced here by the bundler).
+        tar xzf "$RUNNER_TEMP/rzk-game/rzk-game-engine.tar.gz" -C "$out"
+        "$RUNNER_TEMP/rzk-game/rzk-game-bundle-linux-x64" '${{ inputs.game }}' "$out/game.json"
+        # Fail loudly if the bundle is missing or empty, rather than deploying a
+        # site that silently falls back to the engine's built-in content.
+        test -s "$out/game.json" || { echo "::error::bundler produced no game.json"; exit 1; }
+        test -s "$out/app.wasm"  || { echo "::error::engine tarball had no app.wasm"; exit 1; }
+        echo "Assembled $out (app.wasm + game.json)."
