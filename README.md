@@ -41,8 +41,8 @@ It outputs `site` — the assembled directory — which you hand to a deploy ste
 ## Design decisions
 
 - **The engine is fetched at runtime, not baked into the action.** A game repo pins its engine through `engine-version`, so a game's engine version is decoupled from the action's own version. The trade-off is one release download per build.
-- **The bundler ships as a prebuilt `linux-x64` binary.** It is the only native piece the action needs; running it avoids any Haskell toolchain in the consumer repo. It is a dynamically-linked glibc binary, so the supported target is GitHub-hosted `ubuntu-latest` runners.
-- **A container action is deferred.** Packaging the bundler in a Docker image was considered (for portability across arbitrary runners), but compiling `rzk` inside the action at build time is prohibitive, and a prebuilt image adds registry infrastructure. The composite action consuming a prebuilt binary is simpler and fast. A static (musl) bundler or a prebuilt image can replace it later without changing the consumer interface.
+- **The bundler ships as a prebuilt `linux-x64` binary.** It is the only native piece the action needs; running it avoids any Haskell toolchain in the consumer repo. It is built with a stock ghcup GHC (not nix), so it records the standard ELF interpreter and links only the system glibc libraries present on GitHub-hosted `ubuntu` runners — the supported target. (A nix-built binary records a `/nix/store` interpreter and fails to execute on a vanilla runner.) The bundler has no `rzk` dependency, so it is small and quick to build.
+- **A container action is deferred.** Packaging the bundler in a Docker image was considered, for portability across arbitrary (non-ubuntu, non-x64) runners. A prebuilt glibc binary on the supported ubuntu runners is simpler and adds no registry infrastructure. A static (musl) bundler or a prebuilt image can replace it later without changing the consumer interface.
 
 ## Status
 
