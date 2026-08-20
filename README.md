@@ -27,6 +27,8 @@ jobs:
 
 The action fetches a pinned [`rzk-game`](https://github.com/rzk-lang/rzk-game) release — the engine (`app.wasm` + JS glue + static assets) and the native `rzk-game-bundle` — runs the bundler over the repo's `game/`, and assembles `./public` (engine + the freshly built `game.json`). The release artifacts are produced by `.github/workflows/release.yml` in the rzk-game repo.
 
+The bundler is run with `RZK_GAME_SOURCE` set to the building commit, which it records in `game.json`. The game shows it in its footer and includes it in a crash report, so a report names the content it came from. Only CI knows this, so a bundle built locally carries nothing and the game says nothing. Engines older than v0.7.0 ignore the field.
+
 ## Inputs
 
 | Input | Default | Description |

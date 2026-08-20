@@ -69,7 +69,11 @@ runs:
         # The engine tarball ships app.wasm + JS glue + static assets, without
         # game.json (it is per-game and produced here by the bundler).
         tar xzf "$RUNNER_TEMP/rzk-game/rzk-game-engine.tar.gz" -C "$out"
-        "$RUNNER_TEMP/rzk-game/rzk-game-bundle-linux-x64" '${{ inputs.game }}' "$out/game.json"
+        # Stamp the commit the content came from, so the built game can name it
+        # in its footer and in a crash report. Only CI knows this: the bundler
+        # has no repository to ask, and a local bundle simply carries nothing.
+        RZK_GAME_SOURCE="${{ github.sha }}" \
+          "$RUNNER_TEMP/rzk-game/rzk-game-bundle-linux-x64" '${{ inputs.game }}' "$out/game.json"
         # Fail loudly if the bundle is missing or empty, rather than deploying a
         # site that silently falls back to the engine's built-in content.
         test -s "$out/game.json" || { echo "::error::bundler produced no game.json"; exit 1; }
